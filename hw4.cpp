@@ -15,6 +15,8 @@ using namespace std;
 using namespace chrono;
 
 int N; // number of points
+vector<int> best_order_global; // for logging in case of error
+steady_clock::time_point global_start_time;
 
 vector<int> get_neighbors(int i);
 
@@ -46,6 +48,15 @@ long long int squared_wire_length_objective(const vector<int>& V) {
             total += d * d;
         }
     return total / 2;
+}
+
+void handle_signal(int signal) {
+    cout << "Caught signal " << signal << ". Dumping last 30 nodes:\n";
+    for (int i = max(0, N - 30); i < N; ++i)
+        cout << best_order_global[i] << " ";
+    cout << "\nRuntime duration (ms): "
+         << duration_cast<milliseconds>(steady_clock::now() - global_start_time).count() << "\n";
+    exit(1);
 }
 
 const double ALPHA = 0.3;
