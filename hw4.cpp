@@ -212,8 +212,8 @@ int main() {
 
     try {
         auto [best_order, best_cost] = grasp(N);
-        //for (int i = 0; i < N; ++i)
-        //    cout << best_order[i] << " ";
+        for (int i = 0; i < 100; ++i)
+           cout << best_order[i] << " ";
         //cout << "\n";
         
         cout << "Score (wire length): " << squared_wire_length_objective(best_order) << endl;
