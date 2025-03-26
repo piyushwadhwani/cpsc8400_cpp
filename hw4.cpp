@@ -203,7 +203,9 @@ int main() {
     if (getenv("N") != NULL) N = atoi(getenv("N"));
     if (N<5000) {
         cout << N << endl;
-        return  ;
+        return  N;
+    }else {
+        cout << N << endl;
     }
 
     global_start_time = steady_clock::now();
