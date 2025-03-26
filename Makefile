@@ -1,9 +1,9 @@
 # Makefile for Linear Arrangement GRASP Algorithm
 
-CXX = gcc10-g++
+CXX = g++
 CXXFLAGS = -O2 -std=c++17 -Wall -Wextra
 TARGET = linear_arrangement
-SRC = linear_arrangement.cpp
+SRC = hw4.cpp helper.cpp
 
 .PHONY: all clean
 
