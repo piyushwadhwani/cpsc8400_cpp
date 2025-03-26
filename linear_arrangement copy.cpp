@@ -10,6 +10,7 @@ using namespace std::chrono;
 
 int N; // number of points
 
+
 // This function (which will be compiled with our code
 // when submitted to the grading system) takes the index
 // of a data point (in 0..N-1) and returns a vector of
