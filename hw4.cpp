@@ -1,19 +1,18 @@
-// GRASP with Simulated Annealing and Hybrid Construction (Improved Quality)
+// GRASP with Simulated Annealing, Hybrid Construction, and Sparse/Dense Handling
 #include <iostream>
 #include <vector>
 #include <chrono>
 #include <random>
 #include <algorithm>
 #include <unordered_map>
-#include <unordered_set>  
+#include <unordered_set>
 #include <cmath>
 #include <cstdlib>
 #include <queue>
 #include <climits>
+
 using namespace std;
 using namespace chrono;
-
-
 
 int N; // number of points
 
@@ -37,7 +36,7 @@ vector<int> _get_neighbors(int i) {
     return (local != NULL) ? get_neighbors_local(i) : get_neighbors(i);
 }
 
-long long int squared_wire_length_objective(vector<int>& V) {
+long long int squared_wire_length_objective(const vector<int>& V) {
     vector<int> where(N);
     for (int i = 0; i < N; i++) where[V[i]] = i;
     long long int total = 0;
@@ -59,22 +58,6 @@ vector<int> safe_get_neighbors(int u) {
     if (!neighbor_cache.count(u))
         neighbor_cache[u] = _get_neighbors(u);
     return neighbor_cache[u];
-}
-
-int compute_objective(const vector<int>& order) {
-    unordered_map<int, int> pos;
-    for (int i = 0; i < order.size(); ++i)
-        pos[order[i]] = i;
-    int total = 0;
-    for (int u : order) {
-        for (int v : safe_get_neighbors(u)) {
-            if (u < v) {
-                int d = pos[u] - pos[v];
-                total += d * d;
-            }
-        }
-    }
-    return total;
 }
 
 int incremental_change(const unordered_map<int, int>& pos, int u, int v) {
@@ -159,19 +142,37 @@ vector<int> greedy_randomized_construction(const vector<int>& connected_nodes,
     return solution;
 }
 
-pair<vector<int>, int> simulated_annealing(const vector<int>& indices,
-                                           const vector<int>& connected_nodes,
-                                           steady_clock::time_point start_time) {
+vector<int> bfs_fallback(const vector<int>& connected_nodes) {
+    vector<bool> visited(N, false);
     vector<int> order;
-    unordered_map<int, int> pos;
-    for (int idx : indices) {
-        int node = connected_nodes[idx];
-        order.push_back(node);
-        pos[node] = order.size() - 1;
-    }
 
+    for (int u : connected_nodes) {
+        if (!visited[u]) {
+            queue<int> q;
+            q.push(u);
+            visited[u] = true;
+            while (!q.empty()) {
+                int v = q.front(); q.pop();
+                order.push_back(v);
+                for (int nbr : safe_get_neighbors(v)) {
+                    if (!visited[nbr]) {
+                        visited[nbr] = true;
+                        q.push(nbr);
+                    }
+                }
+            }
+        }
+    }
+    return order;
+}
+
+pair<vector<int>, int> simulated_annealing(const vector<int>& order,
+                                           steady_clock::time_point start_time) {
     vector<int> best = order;
-    int best_score = compute_objective(order);
+    unordered_map<int, int> pos;
+    for (int i = 0; i < order.size(); ++i)
+        pos[order[i]] = i;
+    int best_score = squared_wire_length_objective(order);
     int current_score = best_score;
 
     double T = 1000.0;
@@ -179,21 +180,20 @@ pair<vector<int>, int> simulated_annealing(const vector<int>& indices,
     const double T_min = 1e-3;
 
     while (T > T_min && duration_cast<milliseconds>(steady_clock::now() - start_time).count() < TIME_LIMIT_MS - 500) {
-        int i = rand() % order.size();
-        int j = rand() % order.size();
+        int i = rand() % best.size();
+        int j = rand() % best.size();
         if (i == j) continue;
         if (i > j) swap(i, j);
 
-        int u = order[i], v = order[j];
+        int u = best[i], v = best[j];
         int delta = incremental_change(pos, u, v);
 
         if (delta < 0 || ((double)rand() / RAND_MAX) < exp(-delta / T)) {
-            swap(order[i], order[j]);
+            swap(best[i], best[j]);
             swap(pos[u], pos[v]);
             current_score += delta;
             if (current_score < best_score) {
                 best_score = current_score;
-                best = order;
             }
         }
         T *= cooling_rate;
@@ -216,9 +216,18 @@ pair<vector<int>, int> grasp(int n_input) {
     int best_score = INT_MAX;
     vector<int> best_order;
 
+    bool is_sparse = connected_nodes.size() < n / 10;
+    if (is_sparse) {
+        vector<int> order = bfs_fallback(connected_nodes);
+        for (int u : disconnected_nodes) order.push_back(u);
+        return {order, squared_wire_length_objective(order)};
+    }
+
     while (duration_cast<milliseconds>(steady_clock::now() - start_time).count() < TIME_LIMIT_MS - 1000) {
         auto indices = greedy_randomized_construction(connected_nodes, start_time);
-        auto [improved, score] = simulated_annealing(indices, connected_nodes, start_time);
+        vector<int> order;
+        for (int idx : indices) order.push_back(connected_nodes[idx]);
+        auto [improved, score] = simulated_annealing(order, start_time);
 
         if (score < best_score) {
             best_score = score;
@@ -232,11 +241,12 @@ pair<vector<int>, int> grasp(int n_input) {
 }
 
 int main() {
-    N = 20;
+    N = 10000;
     if (getenv("N") != NULL) N = atoi(getenv("N"));
     auto [best_order, best_cost] = grasp(N);
     for (int i = 0; i < N; ++i)
         cout << best_order[i] << " ";
     cout << "\n";
+    cerr << "Score (wire length): " << squared_wire_length_objective(best_order) << "\n";
     return 0;
 }
