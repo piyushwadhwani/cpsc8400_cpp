@@ -193,12 +193,12 @@ int main() {
     for (int u = 0; u < N; ++u) {
         total_edges += safe_get_neighbors(u).size();
     }
-    cout << "Total edges (directed): " << total_edges << endl;
-    cout << "Average degree: " << (double)total_edges / N << endl;
+    //cout << "Total edges (directed): " << total_edges << endl;
+    //cout << "Average degree: " << (double)total_edges / N << endl;
     signal(SIGSEGV, handle_signal);
     signal(SIGABRT, handle_signal);
 
-    N = 10000;
+    //N = 10000;
     if (getenv("N") != NULL) N = atoi(getenv("N"));
     global_start_time = steady_clock::now();
 
@@ -206,15 +206,15 @@ int main() {
         auto [best_order, best_cost] = grasp(N);
         for (int i = 0; i < N; ++i)
             cout << best_order[i] << " ";
-        cout << "\n";
+        //cout << "\n";
         
-        cout << "Score (wire length): " << squared_wire_length_objective(best_order) << endl;
-        cout << "Connected components: " << count_connected_components() << endl;
-        if (N>=5000) {
-            exit(999);
-        }else {
-            exit(998);
-        }
+       // cout << "Score (wire length): " << squared_wire_length_objective(best_order) << endl;
+        //cout << "Connected components: " << count_connected_components() << endl;
+       // if (N>=5000) {
+        //    exit(999);
+        //}else {
+        //    exit(998);
+        //}
     } catch (exception& e) {
         cout << "Exception: " << e.what() << "\n";
         cout << "Last 30 nodes in final solution:\n";
