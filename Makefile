@@ -1,11 +1,21 @@
-# Makefile for Linear Arrangement GRASP Algorithm
-
 CXX = g++
 CXXFLAGS = -O2 -std=c++17 -Wall -Wextra
 TARGET = linear_arrangement
 SRC = hw4.cpp helper.cpp
+HOSTNAME := $(shell hostname)
 
-.PHONY: all clean
+# Conditional compilation based on hostname
+ifeq ($(HOSTNAME), DESKTOP-HC14DMB)
+    CXX = g++-13
+    CXXFLAGS += -march=native
+endif
+
+ifeq ($(HOSTNAME), server2)
+    CXX = g++-13
+    CXXFLAGS += -flto
+endif
+
+.PHONY: all clean run
 
 all: $(TARGET)
 
