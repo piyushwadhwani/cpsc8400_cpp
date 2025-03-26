@@ -99,9 +99,18 @@ pair<vector<int>, int> grasp(int n_input) {
     }
 
     if (connected_nodes.size() < n / 10) {
-        vector<int> order = connected_nodes;
-        for (int u : disconnected_nodes) order.push_back(u);
+        vector<int> order(N);
+        iota(order.begin(), order.end(), 0); // identity permutation
         best_order_global = order;
+        
+
+        // vector<int> order = connected_nodes;
+        // for (int u : disconnected_nodes) order.push_back(u);
+        // best_order_global = order;
+        if (n>=5000) {
+        cout << "Graph is completely disconnected (no edges). Using sorted fallback.\n";
+        }
+
         return {order, squared_wire_length_objective(order)};
     }
 
