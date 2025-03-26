@@ -1,0 +1,42 @@
+Filename: hw4.cpp
+
+-----------------
+Testcase 1:
+Score: 100%, Weight: 0
+-----------------
+Testcase 2:
+Score: 100%, Weight: 1
+-----------------
+Testcase 3:
+Score: 99%, Weight: 1
+-----------------
+Testcase 4:
+Score: 98%, Weight: 1
+-----------------
+Testcase 5:
+Score: 78%, Weight: 1
+-----------------
+Testcase 6:
+Score: 76%, Weight: 1
+-----------------
+Testcase 7:
+Score: 81%, Weight: 1
+-----------------
+Testcase 8:
+Score: 9%, Weight: 1
+-----------------
+Testcase 9:
+Score: 53%, Weight: 1
+-----------------
+Testcase 10:
+Score: 75%, Weight: 1
+-----------------
+Testcase 11:
+Score: 0%, Weight: 1
+-----------------
+Testcase 12:
+Score: 0%, Weight: 1
+-----------------
+
+Filename: hw4.cpp
+Total score: 60.82%
