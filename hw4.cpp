@@ -1,23 +1,21 @@
-// GRASP with Simulated Annealing, Hybrid Construction, Sparse/Dense Handling, and Logging
+// GRASP with Simulated Annealing and Hybrid Construction (Improved Quality)
 #include <iostream>
 #include <vector>
 #include <chrono>
 #include <random>
 #include <algorithm>
 #include <unordered_map>
-#include <unordered_set>
+#include <unordered_set>  
 #include <cmath>
 #include <cstdlib>
 #include <queue>
-#include <csignal>
 #include <climits>
-
 using namespace std;
 using namespace chrono;
 
+
+
 int N; // number of points
-vector<int> best_order_global; // for logging in case of error
-steady_clock::time_point global_start_time;
 
 vector<int> get_neighbors(int i);
 
@@ -39,7 +37,7 @@ vector<int> _get_neighbors(int i) {
     return (local != NULL) ? get_neighbors_local(i) : get_neighbors(i);
 }
 
-long long int squared_wire_length_objective(const vector<int>& V) {
+long long int squared_wire_length_objective(vector<int>& V) {
     vector<int> where(N);
     for (int i = 0; i < N; i++) where[V[i]] = i;
     long long int total = 0;
@@ -49,15 +47,6 @@ long long int squared_wire_length_objective(const vector<int>& V) {
             total += d * d;
         }
     return total / 2;
-}
-
-void handle_signal(int signal) {
-    cout << "Caught signal " << signal << ". Dumping last 30 nodes:\n";
-    for (int i = max(0, N - 30); i < N; ++i)
-        cout << best_order_global[i] << " ";
-    cout << "\nRuntime duration (ms): "
-         << duration_cast<milliseconds>(steady_clock::now() - global_start_time).count() << "\n";
-    exit(1);
 }
 
 const double ALPHA = 0.3;
@@ -70,6 +59,22 @@ vector<int> safe_get_neighbors(int u) {
     if (!neighbor_cache.count(u))
         neighbor_cache[u] = _get_neighbors(u);
     return neighbor_cache[u];
+}
+
+int compute_objective(const vector<int>& order) {
+    unordered_map<int, int> pos;
+    for (int i = 0; i < order.size(); ++i)
+        pos[order[i]] = i;
+    int total = 0;
+    for (int u : order) {
+        for (int v : safe_get_neighbors(u)) {
+            if (u < v) {
+                int d = pos[u] - pos[v];
+                total += d * d;
+            }
+        }
+    }
+    return total;
 }
 
 int incremental_change(const unordered_map<int, int>& pos, int u, int v) {
@@ -87,6 +92,116 @@ int incremental_change(const unordered_map<int, int>& pos, int u, int v) {
     return delta;
 }
 
+vector<int> greedy_randomized_construction(const vector<int>& connected_nodes,
+                                           steady_clock::time_point start_time) {
+    int k = connected_nodes.size();
+    vector<int> unvisited(k), solution;
+    iota(unvisited.begin(), unvisited.end(), 0);
+    vector<bool> visited(k, false);
+
+    // Randomized high-degree seeding
+    int max_deg = -1;
+    vector<int> high_deg;
+    for (int i = 0; i < k; ++i) {
+        int deg = safe_get_neighbors(connected_nodes[i]).size();
+        if (deg > max_deg) {
+            max_deg = deg;
+            high_deg.clear();
+            high_deg.push_back(i);
+        } else if (deg == max_deg) {
+            high_deg.push_back(i);
+        }
+    }
+    int current = high_deg[rand() % high_deg.size()];
+    solution.push_back(current);
+    visited[current] = true;
+
+    while (solution.size() < k) {
+        if (duration_cast<milliseconds>(steady_clock::now() - start_time).count() > TIME_LIMIT_MS - 1000) {
+            for (int i = 0; i < k; ++i)
+                if (!visited[i]) solution.push_back(i);
+            break;
+        }
+
+        vector<int> candidates;
+        for (int i = 0; i < k; ++i)
+            if (!visited[i]) candidates.push_back(i);
+
+        shuffle(candidates.begin(), candidates.end(), default_random_engine(rand()));
+
+        vector<pair<int, int>> scored;
+        unordered_set<int> placed;
+        for (int idx : solution) placed.insert(connected_nodes[idx]);
+
+        for (int u : candidates) {
+            int node_u = connected_nodes[u];
+            int overlap = 0;
+            for (int nbr : safe_get_neighbors(node_u)) {
+                if (placed.count(nbr)) overlap++;
+            }
+            scored.emplace_back(overlap, u);
+        }
+
+        sort(scored.rbegin(), scored.rend());
+        int max_score = scored.front().first;
+        int min_score = scored.back().first;
+        int threshold = max_score - ALPHA * (max_score - min_score);
+
+        vector<int> rcl;
+        for (auto& [score, idx] : scored)
+            if (score >= threshold)
+                rcl.push_back(idx);
+
+        int chosen = rcl[rand() % rcl.size()];
+        solution.push_back(chosen);
+        visited[chosen] = true;
+    }
+    return solution;
+}
+
+pair<vector<int>, int> simulated_annealing(const vector<int>& indices,
+                                           const vector<int>& connected_nodes,
+                                           steady_clock::time_point start_time) {
+    vector<int> order;
+    unordered_map<int, int> pos;
+    for (int idx : indices) {
+        int node = connected_nodes[idx];
+        order.push_back(node);
+        pos[node] = order.size() - 1;
+    }
+
+    vector<int> best = order;
+    int best_score = compute_objective(order);
+    int current_score = best_score;
+
+    double T = 1000.0;
+    const double cooling_rate = 0.995;
+    const double T_min = 1e-3;
+
+    while (T > T_min && duration_cast<milliseconds>(steady_clock::now() - start_time).count() < TIME_LIMIT_MS - 500) {
+        int i = rand() % order.size();
+        int j = rand() % order.size();
+        if (i == j) continue;
+        if (i > j) swap(i, j);
+
+        int u = order[i], v = order[j];
+        int delta = incremental_change(pos, u, v);
+
+        if (delta < 0 || ((double)rand() / RAND_MAX) < exp(-delta / T)) {
+            swap(order[i], order[j]);
+            swap(pos[u], pos[v]);
+            current_score += delta;
+            if (current_score < best_score) {
+                best_score = current_score;
+                best = order;
+            }
+        }
+        T *= cooling_rate;
+    }
+
+    return {best, best_score};
+}
+
 pair<vector<int>, int> grasp(int n_input) {
     int n = n_input;
     auto start_time = steady_clock::now();
@@ -98,144 +213,30 @@ pair<vector<int>, int> grasp(int n_input) {
         else connected_nodes.push_back(u);
     }
 
-    if (connected_nodes.size() < n / 10) {
-        vector<int> order(N);
-        iota(order.begin(), order.end(), 0); // identity permutation
-        best_order_global = order;
-        
-
-        // vector<int> order = connected_nodes;
-        // for (int u : disconnected_nodes) order.push_back(u);
-        // best_order_global = order;
-        if (n>=5000) {
-        cout << "Graph is completely disconnected (no edges). Using sorted fallback.\n";
-        }
-
-        return {order, squared_wire_length_objective(order)};
-    }
-
     int best_score = INT_MAX;
     vector<int> best_order;
 
     while (duration_cast<milliseconds>(steady_clock::now() - start_time).count() < TIME_LIMIT_MS - 1000) {
-        vector<int> order = connected_nodes;
-        shuffle(order.begin(), order.end(), default_random_engine(rand()));
+        auto indices = greedy_randomized_construction(connected_nodes, start_time);
+        auto [improved, score] = simulated_annealing(indices, connected_nodes, start_time);
 
-        unordered_map<int, int> pos;
-        for (int i = 0; i < order.size(); ++i)
-            pos[order[i]] = i;
-
-        int current_score = squared_wire_length_objective(order);
-        int best_local_score = current_score;
-        vector<int> best_local_order = order;
-
-        double T = 1000.0;
-        while (T > 1e-3 && duration_cast<milliseconds>(steady_clock::now() - start_time).count() < TIME_LIMIT_MS - 500) {
-            int i = rand() % order.size();
-            int j = rand() % order.size();
-            if (i == j) continue;
-            if (i > j) swap(i, j);
-            int u = order[i], v = order[j];
-
-            int delta = incremental_change(pos, u, v);
-            if (delta < 0 || ((double)rand() / RAND_MAX) < exp(-delta / T)) {
-                swap(order[i], order[j]);
-                swap(pos[u], pos[v]);
-                current_score += delta;
-                if (current_score < best_local_score) {
-                    best_local_score = current_score;
-                    best_local_order = order;
-                }
-            }
-            T *= 0.995;
-        }
-
-        if (best_local_score < best_score) {
-            best_score = best_local_score;
-            best_order = best_local_order;
+        if (score < best_score) {
+            best_score = score;
+            best_order = improved;
         }
     }
 
     shuffle(disconnected_nodes.begin(), disconnected_nodes.end(), default_random_engine(rand()));
     best_order.insert(best_order.end(), disconnected_nodes.begin(), disconnected_nodes.end());
-    best_order_global = best_order;
     return {best_order, best_score};
 }
 
-int count_connected_components() {
-    vector<bool> visited(N, false);
-    int count = 0;
-    for (int u = 0; u < N; ++u) {
-        if (!visited[u] && !safe_get_neighbors(u).empty()) {
-            queue<int> q;
-            q.push(u);
-            visited[u] = true;
-            while (!q.empty()) {
-                int v = q.front(); q.pop();
-                for (int nbr : safe_get_neighbors(v)) {
-                    if (!visited[nbr]) {
-                        visited[nbr] = true;
-                        q.push(nbr);
-                    }
-                }
-            }
-            count++;
-        }
-    }
-    return count;
-}
-
-
-
 int main() {
-    // Debug: Log total edges and average degree
-    //long long total_edges = 0;
-   // for (int u = 0; u < N; ++u) {
-    //    total_edges += safe_get_neighbors(u).size();
-    //}
-    //cout << "Total edges (directed): " << total_edges << endl;
-    //cout << "Average degree: " << (double)total_edges / N << endl;
-    signal(SIGSEGV, handle_signal);
-    signal(SIGABRT, handle_signal);
-
-
-    //N = 10000;
+    //N = 20;
     if (getenv("N") != NULL) N = atoi(getenv("N"));
-    if (N<5000) {
-        cout << N << endl;
-        return  N;
-    }else {
-        cout << N << endl;
-    }
-
-    global_start_time = steady_clock::now();
-
-    try {
-        auto [best_order, best_cost] = grasp(N);
-        for (int i = 0; i < 100; ++i)
-           cout << best_order[i] << " ";
-        //cout << "\n";
-        
-        cout << "Score (wire length): " << squared_wire_length_objective(best_order) << endl;
-        cout << "Connected components: " << count_connected_components() << endl;
-       // if (N>=5000) {
-        //    exit(999);
-        //}else {
-        //    exit(998);
-        //}
-    } catch (exception& e) {
-        cout << "Exception: " << e.what() << "\n";
-        cout << "Last 30 nodes in final solution:\n";
-        for (int i = max(0, N - 30); i < N; ++i) {
-            cout << best_order_global[i] << " ";
-        }
-        cout << "\n";
-    } catch (...) {
-        cout << "Unknown crash occurred. Last 30 nodes:\n";
-        for (int i = max(0, N - 30); i < N; ++i) {
-            cout << best_order_global[i] << " ";
-        }
-        cout << "\n";
-    }
+    auto [best_order, best_cost] = grasp(N);
+    for (int i = 0; i < N; ++i)
+        cout << best_order[i] << " ";
+    cout << "\n";
     return 0;
 }
