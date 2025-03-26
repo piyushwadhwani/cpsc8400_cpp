@@ -15,8 +15,6 @@ int N; // number of points
 // of a data point (in 0..N-1) and returns a vector of
 // indices of neighboring points
 
-
-
 // For testing on your own system, you can call this function
 // instead.    It builds an instance for which the optimal
 // solution consists of a block of even-indexed points
@@ -26,7 +24,7 @@ int N; // number of points
 
 vector<int> get_neighbors_local(int i)
 {
-    cout << "Calling Local function" <<endl;
+    //cout << "Calling Local function" << endl;
     if (i < 0 || i >= N)
     {
         cout << "get_neighbors_local: Invalid point index!\n";
@@ -49,9 +47,10 @@ vector<int> get_neighbors_local(int i)
 }
 
 vector<int> get_neighbors(int i);
+
 vector<int> _get_neighbors(int i)
 {
-    //return get_neighbors_local(i);
+    // return get_neighbors_local(i);
     char *local = getenv("LOCAL");
 
     if (local != NULL)
@@ -94,23 +93,28 @@ unordered_map<int, vector<int>> neighbor_cache;
 
 // --- You must replace this with grader's version ---
 
-
 // --- Safe neighbor lookup with caching ---
-vector<int> safe_get_neighbors(int u) {
+vector<int> safe_get_neighbors(int u)
+{
     if (!neighbor_cache.count(u))
         neighbor_cache[u] = _get_neighbors(u);
     return neighbor_cache[u];
 }
 
 // --- Objective function ---
-int compute_objective(const vector<int>& order) {
+int compute_objective(const vector<int> &order)
+{
     unordered_map<int, int> pos;
-    for (int i = 0; i < order.size(); ++i) pos[order[i]] = i;
+    for (int i = 0; i < order.size(); ++i)
+        pos[order[i]] = i;
 
     int total = 0;
-    for (int u : order) {
-        for (int v : safe_get_neighbors(u)) {
-            if (u < v) {
+    for (int u : order)
+    {
+        for (int v : safe_get_neighbors(u))
+        {
+            if (u < v)
+            {
                 int d = pos[u] - pos[v];
                 total += d * d;
             }
@@ -120,15 +124,20 @@ int compute_objective(const vector<int>& order) {
 }
 
 // --- Incremental objective delta for swap ---
-int incremental_change(const unordered_map<int, int>& pos, int u, int v) {
+int incremental_change(const unordered_map<int, int> &pos, int u, int v)
+{
     int i = pos.at(u), j = pos.at(v), delta = 0;
-    for (int neighbor : safe_get_neighbors(u)) {
-        if (neighbor == v) continue;
+    for (int neighbor : safe_get_neighbors(u))
+    {
+        if (neighbor == v)
+            continue;
         int k = pos.at(neighbor);
         delta += (j - k) * (j - k) - (i - k) * (i - k);
     }
-    for (int neighbor : safe_get_neighbors(v)) {
-        if (neighbor == u) continue;
+    for (int neighbor : safe_get_neighbors(v))
+    {
+        if (neighbor == u)
+            continue;
         int k = pos.at(neighbor);
         delta += (i - k) * (i - k) - (j - k) * (j - k);
     }
@@ -136,8 +145,9 @@ int incremental_change(const unordered_map<int, int>& pos, int u, int v) {
 }
 
 // --- GRASP construction phase ---
-vector<int> greedy_randomized_construction(const vector<int>& connected_nodes,
-                                           steady_clock::time_point start_time) {
+vector<int> greedy_randomized_construction(const vector<int> &connected_nodes,
+                                           steady_clock::time_point start_time)
+{
     int k = connected_nodes.size();
     vector<int> unvisited(k), solution;
     iota(unvisited.begin(), unvisited.end(), 0);
@@ -147,29 +157,38 @@ vector<int> greedy_randomized_construction(const vector<int>& connected_nodes,
     solution.push_back(current);
     visited[current] = true;
 
-    while (solution.size() < k) {
+    while (solution.size() < k)
+    {
         auto now = steady_clock::now();
-        if (duration_cast<milliseconds>(now - start_time).count() > TIME_LIMIT_MS - 1000) {
+        if (duration_cast<milliseconds>(now - start_time).count() > TIME_LIMIT_MS - 1000)
+        {
             for (int i = 0; i < k; ++i)
-                if (!visited[i]) solution.push_back(i);
+                if (!visited[i])
+                    solution.push_back(i);
             break;
         }
 
         vector<int> candidates;
         for (int i = 0; i < k; ++i)
-            if (!visited[i]) candidates.push_back(i);
+            if (!visited[i])
+                candidates.push_back(i);
 
         shuffle(candidates.begin(), candidates.end(), default_random_engine(rand()));
-        if (candidates.empty()) break;
+        if (candidates.empty())
+            break;
 
         vector<pair<int, int>> scored;
-        for (int u : candidates) {
+        for (int u : candidates)
+        {
             int score = 0;
             int node_u = connected_nodes[u];
-            for (int s : solution) {
+            for (int s : solution)
+            {
                 int node_s = connected_nodes[s];
-                for (int nbr : safe_get_neighbors(node_u)) {
-                    if (nbr == node_s) {
+                for (int nbr : safe_get_neighbors(node_u))
+                {
+                    if (nbr == node_s)
+                    {
                         score++;
                         break;
                     }
@@ -184,8 +203,9 @@ vector<int> greedy_randomized_construction(const vector<int>& connected_nodes,
         int threshold = max_score - ALPHA * (max_score - min_score);
 
         vector<int> rcl;
-        for (auto& [score, idx] : scored)
-            if (score >= threshold) rcl.push_back(idx);
+        for (auto &[score, idx] : scored)
+            if (score >= threshold)
+                rcl.push_back(idx);
 
         int chosen = rcl[rand() % rcl.size()];
         solution.push_back(chosen);
@@ -195,14 +215,73 @@ vector<int> greedy_randomized_construction(const vector<int>& connected_nodes,
     return solution;
 }
 
-// --- Local search with incremental scoring ---
-pair<vector<int>, int> local_search(const vector<int>& indices,
-                                    const vector<int>& connected_nodes,
-                                    steady_clock::time_point start_time) {
+pair<vector<int>, int> simulated_annealing(const vector<int> &indices,
+                                           const vector<int> &connected_nodes,
+                                           steady_clock::time_point start_time)
+{
     vector<int> order;
     unordered_map<int, int> pos;
-    for (int idx : indices) {
-        if (idx < 0 || idx >= connected_nodes.size()) {
+    for (int idx : indices)
+    {
+        if (idx < 0 || idx >= connected_nodes.size())
+        {
+            cerr << "Invalid index: " << idx << "\n";
+            continue;
+        }
+        int node = connected_nodes[idx];
+        order.push_back(node);
+        pos[node] = order.size() - 1;
+    }
+
+    vector<int> best = order;
+    int best_score = compute_objective(order);
+    int current_score = best_score;
+
+    double T = 1000.0;
+    const double cooling_rate = 0.995;
+    const double T_min = 1e-3;
+
+    while (T > T_min && duration_cast<milliseconds>(steady_clock::now() - start_time).count() < TIME_LIMIT_MS - 500)
+    {
+        int i = rand() % order.size();
+        int j = rand() % order.size();
+        if (i == j)
+            continue;
+        if (i > j)
+            swap(i, j);
+
+        int u = order[i], v = order[j];
+        int delta = incremental_change(pos, u, v);
+
+        if (delta < 0 || ((double)rand() / RAND_MAX) < exp(-delta / T))
+        {
+            swap(order[i], order[j]);
+            swap(pos[u], pos[v]);
+            current_score += delta;
+
+            if (current_score < best_score)
+            {
+                best_score = current_score;
+                best = order;
+            }
+        }
+        T *= cooling_rate;
+    }
+
+    return {best, best_score};
+}
+
+// --- Local search with incremental scoring ---
+pair<vector<int>, int> local_search(const vector<int> &indices,
+                                    const vector<int> &connected_nodes,
+                                    steady_clock::time_point start_time)
+{
+    vector<int> order;
+    unordered_map<int, int> pos;
+    for (int idx : indices)
+    {
+        if (idx < 0 || idx >= connected_nodes.size())
+        {
             cerr << "Invalid index: " << idx << "\n";
             continue;
         }
@@ -214,18 +293,22 @@ pair<vector<int>, int> local_search(const vector<int>& indices,
     vector<int> best = order;
     int best_score = compute_objective(order);
 
-    for (int iter = 0; iter < MAX_LOCAL_ITERS; ++iter) {
+    for (int iter = 0; iter < MAX_LOCAL_ITERS; ++iter)
+    {
         if (duration_cast<milliseconds>(steady_clock::now() - start_time).count() > TIME_LIMIT_MS - 500)
             break;
 
         int i = rand() % best.size();
         int j = rand() % best.size();
-        if (i == j) continue;
-        if (i > j) swap(i, j);
+        if (i == j)
+            continue;
+        if (i > j)
+            swap(i, j);
 
         int u = best[i], v = best[j];
         int delta = incremental_change(pos, u, v);
-        if (delta < 0) {
+        if (delta < 0)
+        {
             swap(best[i], best[j]);
             swap(pos[u], pos[v]);
             best_score += delta;
@@ -236,26 +319,32 @@ pair<vector<int>, int> local_search(const vector<int>& indices,
 }
 
 // --- GRASP wrapper ---
-pair<vector<int>, int> grasp(int n_input) {
+pair<vector<int>, int> grasp(int n_input)
+{
     n = n_input;
     auto start_time = steady_clock::now();
 
     vector<int> connected_nodes, disconnected_nodes;
-    for (int u = 0; u < n; ++u) {
+    for (int u = 0; u < n; ++u)
+    {
         auto nbrs = safe_get_neighbors(u);
-        if (nbrs.empty()) disconnected_nodes.push_back(u);
-        else connected_nodes.push_back(u);
+        if (nbrs.empty())
+            disconnected_nodes.push_back(u);
+        else
+            connected_nodes.push_back(u);
     }
 
-    if (connected_nodes.empty()) {
-        //cout<<"Connected Nodes are empty"<<endl;
+    if (connected_nodes.empty())
+    {
+        // cout<<"Connected Nodes are empty"<<endl;
         vector<int> perm(n);
         iota(perm.begin(), perm.end(), 0);
         shuffle(perm.begin(), perm.end(), default_random_engine(rand()));
         return {perm, 0};
     }
 
-    if (DEBUG) {
+    if (DEBUG)
+    {
         cout << "Connected: " << connected_nodes.size()
              << ", Disconnected: " << disconnected_nodes.size() << "\n";
     }
@@ -263,10 +352,14 @@ pair<vector<int>, int> grasp(int n_input) {
     int best_score = INT_MAX;
     vector<int> best_order;
 
-    while (duration_cast<milliseconds>(steady_clock::now() - start_time).count() < TIME_LIMIT_MS - 1000) {
+    while (duration_cast<milliseconds>(steady_clock::now() - start_time).count() < TIME_LIMIT_MS - 1000)
+    {
         auto indices = greedy_randomized_construction(connected_nodes, start_time);
-        auto [improved, score] = local_search(indices, connected_nodes, start_time);
-        if (score < best_score) {
+        //auto [improved, score] = local_search(indices, connected_nodes, start_time);
+        auto [improved, score] = simulated_annealing(indices, connected_nodes, start_time);
+        
+        if (score < best_score)
+        {
             best_score = score;
             best_order = improved;
         }
@@ -278,16 +371,15 @@ pair<vector<int>, int> grasp(int n_input) {
     return {best_order, best_score};
 }
 
-
 int main(void)
 {
     // The value for N is set in the grading system through an
     // environment variable, if present.    If not present, feel
     // welcome to set N to any value you want for local testing.
-        N = 20;
+    N = 20;
     if (getenv("N") != NULL)
         N = atoi(getenv("N"));
-    //cout << "Value of N is " << N << endl;
+    // cout << "Value of N is " << N << endl;
 
     // Below is the part of main() you should modify.
     // (you are welcome to write other functions above
@@ -337,14 +429,14 @@ int main(void)
     //     //if (elapsed.count() > 4.0)
     //     //    break;
     // }
-    //cout <<"Start" << endl;
-    //int sd=1;
+    // cout <<"Start" << endl;
+    // int sd=1;
 
-    //auto ret_val = _get_neighbors(0);
-    //cout <<"Calling GRASP" << endl;
+    // auto ret_val = _get_neighbors(0);
+    // cout <<"Calling GRASP" << endl;
 
     auto [best_order, best_cost] = grasp(N);
-    //cout << "finish" << endl;
+    // cout << "finish" << endl;
 
     // At the end, you should print out a sequence of points
     // (a permutation of 0..N-1) delimited by whitespace
