@@ -1,16 +1,19 @@
-// Optimized GRASP with Simulated Annealing and High-Degree Seeding
+// GRASP with Simulated Annealing and Hybrid Construction (Improved Quality)
 #include <iostream>
 #include <vector>
 #include <chrono>
 #include <random>
 #include <algorithm>
 #include <unordered_map>
+#include <unordered_set>  
 #include <cmath>
 #include <cstdlib>
 #include <queue>
-
+#include <climits>
 using namespace std;
 using namespace chrono;
+
+
 
 int N; // number of points
 
@@ -90,21 +93,26 @@ int incremental_change(const unordered_map<int, int>& pos, int u, int v) {
 }
 
 vector<int> greedy_randomized_construction(const vector<int>& connected_nodes,
-                                           steady_clock::time_point start_time,
-                                           const vector<int>& node_degrees) {
+                                           steady_clock::time_point start_time) {
     int k = connected_nodes.size();
     vector<int> unvisited(k), solution;
     iota(unvisited.begin(), unvisited.end(), 0);
     vector<bool> visited(k, false);
 
-    int best = 0, max_deg = -1;
+    // Randomized high-degree seeding
+    int max_deg = -1;
+    vector<int> high_deg;
     for (int i = 0; i < k; ++i) {
-        if (node_degrees[connected_nodes[i]] > max_deg) {
-            max_deg = node_degrees[connected_nodes[i]];
-            best = i;
+        int deg = safe_get_neighbors(connected_nodes[i]).size();
+        if (deg > max_deg) {
+            max_deg = deg;
+            high_deg.clear();
+            high_deg.push_back(i);
+        } else if (deg == max_deg) {
+            high_deg.push_back(i);
         }
     }
-    int current = best;
+    int current = high_deg[rand() % high_deg.size()];
     solution.push_back(current);
     visited[current] = true;
 
@@ -120,10 +128,18 @@ vector<int> greedy_randomized_construction(const vector<int>& connected_nodes,
             if (!visited[i]) candidates.push_back(i);
 
         shuffle(candidates.begin(), candidates.end(), default_random_engine(rand()));
+
         vector<pair<int, int>> scored;
+        unordered_set<int> placed;
+        for (int idx : solution) placed.insert(connected_nodes[idx]);
+
         for (int u : candidates) {
-            int deg = node_degrees[connected_nodes[u]];
-            scored.emplace_back(deg, u);
+            int node_u = connected_nodes[u];
+            int overlap = 0;
+            for (int nbr : safe_get_neighbors(node_u)) {
+                if (placed.count(nbr)) overlap++;
+            }
+            scored.emplace_back(overlap, u);
         }
 
         sort(scored.rbegin(), scored.rend());
@@ -197,16 +213,11 @@ pair<vector<int>, int> grasp(int n_input) {
         else connected_nodes.push_back(u);
     }
 
-    vector<int> node_degrees(n);
-    for (int u = 0; u < n; ++u)
-        node_degrees[u] = safe_get_neighbors(u).size();
-    int INT_MAX =  2147483647;
-
     int best_score = INT_MAX;
     vector<int> best_order;
 
     while (duration_cast<milliseconds>(steady_clock::now() - start_time).count() < TIME_LIMIT_MS - 1000) {
-        auto indices = greedy_randomized_construction(connected_nodes, start_time, node_degrees);
+        auto indices = greedy_randomized_construction(connected_nodes, start_time);
         auto [improved, score] = simulated_annealing(indices, connected_nodes, start_time);
 
         if (score < best_score) {
@@ -220,76 +231,12 @@ pair<vector<int>, int> grasp(int n_input) {
     return {best_order, best_score};
 }
 
-int main(void)
-{
-    // The value for N is set in the grading system through an
-    // environment variable, if present.    If not present, feel
-    // welcome to set N to any value you want for local testing.
+int main() {
     N = 20;
-    if (getenv("N") != NULL)
-        N = atoi(getenv("N"));
-    // cout << "Value of N is " << N << endl;
-
-    // Below is the part of main() you should modify.
-    // (you are welcome to write other functions above
-    // and call them here, but all your code should be
-    // submitted in this one file).
-    // This code (which you should replace) just tries
-    // random orderings (random permutations of 0..N-1)
-    // until more than 4 seconds have elapsed, then
-    // prints out whichever achieves the lowest objective
-    // value.
-
-    // NOTE: Please make sure to NOT change the amount
-    // of time you should wait before printing - any
-    // longer and you run the risk of your code timing
-    // out for the testcase and not receiving credit.
-    // auto start_time = chrono::high_resolution_clock::now();
-    // vector<int> best_order, order;
-    // long long int best_cost = -1;
-
-    // while (true)
-    // {
-    //     order = vector<int>(N);
-    //     for (int i = 0; i < N; i++)
-    //     {
-    //         order[i] = i;
-    //         // start with initial order 0,1,2,3,...
-    //         // then swap each element with a random preceding element
-    //         // this makes the entire array a random permutaiton of 0...N-1
-    //         swap(order[i], order[rand() % (i + 1)]);
-    //     }
-    //     long long int cost = squared_wire_length_objective(order);
-    //     if (best_cost == -1 || cost < best_cost)
-    //     {
-    //         best_cost = cost;
-    //         best_order = order; // remember best ordering so far...
-    //     }
-
-    //     // It's recommended to NOT make this call every single iteration -
-    //     // this is a system call and is actually rather slow compared
-    //     // to other commands. Instead, check every hundred iterations or so.
-    //     // How often you check may need to be fine tuned in order to not time
-    //     // out on the autograding system.
-    //     //auto elapsed = (chrono::high_resolution_clock::now() - start_time) / 1.0e9;
-
-    //     // Break out of the loop after 4 seconds
-    //     // DO NOT increase the "4.0" - you risk your code timing out if you do
-    //     //if (elapsed.count() > 4.0)
-    //     //    break;
-    // }
-    // cout <<"Start" << endl;
-    // int sd=1;
-
-    // auto ret_val = _get_neighbors(0);
-    // cout <<"Calling GRASP" << endl;
-
+    if (getenv("N") != NULL) N = atoi(getenv("N"));
     auto [best_order, best_cost] = grasp(N);
-    // cout << "finish" << endl;
-
-    // At the end, you should print out a sequence of points
-    // (a permutation of 0..N-1) delimited by whitespace
-    for (int i = 0; i < N; i++)
+    for (int i = 0; i < N; ++i)
         cout << best_order[i] << " ";
     cout << "\n";
+    return 0;
 }
