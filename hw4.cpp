@@ -150,7 +150,7 @@ int main() {
 
     neighbors.resize(N);
     for (int i = 0; i < N; i++)
-        neighbors[i] = get_neighbors_local(i); // Use get_neighbors(i) when submitting
+        neighbors[i] = _get_neighbors(i); // Use get_neighbors(i) when submitting
 
     vector<int> init_order = bfs_initial_order();
     vector<int> best_order = simulated_annealing(init_order, 4.0); // C++ = 4s
