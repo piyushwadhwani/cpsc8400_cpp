@@ -10,10 +10,24 @@
 #include <set>
 using namespace std;
 
-extern int N; // number of points
+int N; // number of points
 
 vector<int> get_neighbors(int i);
-vector<int> get_neighbors_local(int i); // Use this on submission
+vector<int> get_neighbors_local(int i) {
+    if (i < 0 || i >= N) {
+        cout << "get_neighbors_local: Invalid point index!\n"; exit(0);
+    }
+    if (N % 2 == 1) {
+        cout << "get_neighbors_local: Please set N to an even value.\n"; exit(0);
+    }
+    vector<int> answer;
+    answer.push_back(i + 1 - (i % 2) * 2);
+    for (int j = 0; j < N / 2; j++) {
+        int nbr = i % 2 + j * 2;
+        if (nbr != i && abs(nbr - i) < N / 2) answer.push_back(nbr);
+    }
+    return answer;
+ }
 
 vector<int> _get_neighbors(int i)
 {
