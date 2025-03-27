@@ -45,6 +45,8 @@ vector<int> get_neighbors_local(int i) {
     return answer;
 }
 
+
+
 vector<vector<int>> neighbors;
 
 long long squared_wire_length_objective(const vector<int>& V) {
