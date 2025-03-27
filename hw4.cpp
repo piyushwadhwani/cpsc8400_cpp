@@ -167,7 +167,7 @@ int main() {
         neighbors[i] = _get_neighbors(i); // Use get_neighbors(i) when submitting
 
     vector<int> init_order = bfs_initial_order();
-    vector<int> best_order = simulated_annealing(init_order, 4.0); // C++ = 4s
+    vector<int> best_order = simulated_annealing(init_order, 4.5); // C++ = 4s
 
     for (int i = 0; i < N; i++)
         cout << best_order[i] << " ";
