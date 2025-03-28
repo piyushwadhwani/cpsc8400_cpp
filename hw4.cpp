@@ -112,32 +112,63 @@ vector<int> simulated_annealing(vector<int> order, double time_limit) {
     int iter = 0, check_interval = 500;
 
     mt19937 rng((unsigned int)chrono::steady_clock::now().time_since_epoch().count());
-    uniform_int_distribution<int> dist(0, N - 1);
+    uniform_int_distribution<int> dist(0, N - 6); // leave room for block
+    uniform_int_distribution<int> jump(0, N - 1);
     uniform_real_distribution<double> prob(0.0, 1.0);
 
-    while (true) {
-        int i = dist(rng), j = dist(rng);
-        if (i == j) continue;
-        int a = order[i], b = order[j];
+    const int block_size = 5;
 
-        long long delta = 0;
-        for (int u : neighbors[a]) {
-            if (u == b) continue;
-            long long before = pos[a] - pos[u];
-            long long after = pos[b] - pos[u];
-            delta += after * after - before * before;
+    while (true) {
+        int start_idx = dist(rng);
+        int insert_idx = jump(rng);
+
+        // Avoid inserting into the block itself
+        if (insert_idx >= start_idx && insert_idx <= start_idx + block_size) continue;
+
+        // Extract block
+        vector<int> block(order.begin() + start_idx, order.begin() + start_idx + block_size);
+
+        // Create new order with block inserted elsewhere
+        vector<int> new_order;
+        for (int i = 0; i < N; i++) {
+            if (i == insert_idx) {
+                new_order.insert(new_order.end(), block.begin(), block.end());
+            }
+            if (i < start_idx || i >= start_idx + block_size)
+                new_order.push_back(order[i]);
         }
-        for (int u : neighbors[b]) {
-            if (u == a) continue;
-            long long before = pos[b] - pos[u];
-            long long after = pos[a] - pos[u];
-            delta += after * after - before * before;
+
+        // Compute new position map
+        vector<int> new_pos(N);
+        for (int i = 0; i < N; i++) new_pos[new_order[i]] = i;
+
+        // Compute delta efficiently
+        long long new_cost = 0;
+        for (int i = 0; i < block_size; i++) {
+            int a = block[i];
+            for (int u : neighbors[a]) {
+                int d = new_pos[a] - new_pos[u];
+                new_cost += 1LL * d * d;
+            }
         }
+
+        for (int i = 0; i < block_size; i++) {
+            int a = block[i];
+            for (int u : neighbors[a]) {
+                int d = pos[a] - pos[u];
+                curr_cost -= 1LL * d * d;
+            }
+        }
+
+        curr_cost /= 2;
+        new_cost /= 2;
+
+        long long delta = new_cost - curr_cost;
 
         if (delta < 0 || prob(rng) < exp(-delta / T)) {
-            swap(order[i], order[j]);
-            swap(pos[a], pos[b]);
-            curr_cost += delta;
+            order = new_order;
+            pos = new_pos;
+            curr_cost = new_cost;
             if (curr_cost < best_cost) {
                 best_cost = curr_cost;
                 best_order = order;
