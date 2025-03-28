@@ -177,7 +177,7 @@ int main() {
 
     vector<int> init_order = spring_relaxation_initial_order();
 
-    vector<int> best_order = simulated_annealing(init_order, 4.5 );
+    vector<int> best_order = simulated_annealing(init_order, 4.0 );
 
     for (int i = 0; i < N; i++)
         cout << best_order[i] << " ";
