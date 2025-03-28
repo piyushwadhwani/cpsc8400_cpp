@@ -45,7 +45,6 @@ vector<int> _get_neighbors(int i)
     }
 }
 
-
 vector<vector<int>> neighbors;
 
 long long squared_wire_length_objective(const vector<int>& V) {
@@ -61,41 +60,51 @@ long long squared_wire_length_objective(const vector<int>& V) {
     return total / 2;
 }
 
-// Improved Initial Order using BFS from high-degree node
-vector<int> bfs_initial_order() {
-    vector<int> degree(N);
-    for (int i = 0; i < N; ++i) {
-        degree[i] = neighbors[i].size();
-    }
+// ⛓️ Relaxation-based init with time budget (simulates spring forces)
+vector<int> spring_relaxation_initial_order(double max_time = 0.5) {
+    vector<double> position(N, 0.0), next_position(N, 0.0);
+    for (int i = 0; i < N; ++i)
+        position[i] = rand() / (double)RAND_MAX;
 
-    int start = max_element(degree.begin(), degree.end()) - degree.begin();
-    vector<bool> visited(N, false);
-    vector<int> order;
-    queue<int> q;
+    auto start = chrono::high_resolution_clock::now();
+    int iterations = 0;
 
-    visited[start] = true;
-    q.push(start);
-
-    while (!q.empty()) {
-        int curr = q.front(); q.pop();
-        order.push_back(curr);
-        for (int nbr : neighbors[curr]) {
-            if (!visited[nbr]) {
-                visited[nbr] = true;
-                q.push(nbr);
+    while (true) {
+        for (int i = 0; i < N; ++i) {
+            const auto& nbrs = neighbors[i];
+            if (nbrs.empty()) {
+                next_position[i] = position[i];
+                continue;
             }
+            double avg = 0.0;
+            for (int j : nbrs) avg += position[j];
+            next_position[i] = avg / nbrs.size();
+        }
+        position.swap(next_position);
+        iterations++;
+
+        if (iterations % 5 == 0) {
+            double elapsed = chrono::duration<double>(chrono::high_resolution_clock::now() - start).count();
+            if (elapsed > max_time) break;
         }
     }
 
-    // Add disconnected nodes if any
-    for (int i = 0; i < N; ++i) {
-        if (!visited[i]) {
-            order.push_back(i);
-        }
-    }
+    vector<pair<double, int>> ranked(N);
+    for (int i = 0; i < N; ++i)
+        ranked[i] = {position[i], i};
+
+    sort(ranked.begin(), ranked.end());
+
+    vector<int> order(N);
+    for (int i = 0; i < N; ++i)
+        order[i] = ranked[i].second;
 
     return order;
 }
+
+
+
+
 
 vector<int> simulated_annealing(vector<int> order, double time_limit) {
     vector<int> pos(N);
@@ -150,7 +159,7 @@ vector<int> simulated_annealing(vector<int> order, double time_limit) {
 
         iter++;
         if (iter % check_interval == 0) {
-            auto elapsed = chrono::duration<double>(chrono::high_resolution_clock::now() - start_time).count();
+            double elapsed = chrono::duration<double>(chrono::high_resolution_clock::now() - start_time).count();
             if (elapsed > time_limit) break;
         }
     }
@@ -159,17 +168,20 @@ vector<int> simulated_annealing(vector<int> order, double time_limit) {
 }
 
 int main() {
-    N = 10000;
+    N = 20;
     if (getenv("N") != NULL) N = atoi(getenv("N"));
 
     neighbors.resize(N);
     for (int i = 0; i < N; i++)
-        neighbors[i] = _get_neighbors(i); // Use get_neighbors(i) when submitting
+        neighbors[i] = _get_neighbors(i); // Replace with get_neighbors(i) on submission
 
-    vector<int> init_order = bfs_initial_order();
-    vector<int> best_order = simulated_annealing(init_order, 4.0); // C++ = 4s
+    vector<int> init_order = spring_relaxation_initial_order();
+
+    vector<int> best_order = simulated_annealing(init_order, 4.0 );
 
     for (int i = 0; i < N; i++)
         cout << best_order[i] << " ";
     cout << endl;
 }
+
+
