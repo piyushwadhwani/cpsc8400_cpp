@@ -239,7 +239,7 @@ int main() {
 
     auto relax_start = chrono::high_resolution_clock::now();
     //vector<int> init_order = spring_relaxation_initial_order();
-    vector<int> init_order=relaxation_with_smart_rounding()
+    vector<int> init_order=relaxation_with_smart_rounding();
     double relax_time = chrono::duration<double>(chrono::high_resolution_clock::now() - relax_start).count();
 
     vector<int> best_order = simulated_annealing(init_order, 4.5-relax_time );
