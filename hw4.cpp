@@ -45,6 +45,37 @@ vector<int> _get_neighbors(int i)
     }
 }
 
+#include <iostream>
+#include <vector>
+#include <iomanip>
+#include <chrono>
+#include <random>
+#include <algorithm>
+#include <cstdlib>
+#include <cmath>
+#include <queue>
+#include <set>
+using namespace std;
+
+int N;
+
+vector<int> get_neighbors(int i); // For grader
+
+vector<int> get_neighbors_local(int i) {
+    if (i < 0 || i >= N) {
+        cout << "get_neighbors_local: Invalid point index!\n"; exit(0);
+    }
+    if (N % 2 == 1) {
+        cout << "get_neighbors_local: Please set N to an even value.\n"; exit(0);
+    }
+    vector<int> answer;
+    answer.push_back(i + 1 - (i % 2) * 2);
+    for (int j = 0; j < N / 2; j++) {
+        int nbr = i % 2 + j * 2;
+        if (nbr != i && abs(nbr - i) < N / 2) answer.push_back(nbr);
+    }
+    return answer;
+}
 
 vector<vector<int>> neighbors;
 
@@ -61,38 +92,35 @@ long long squared_wire_length_objective(const vector<int>& V) {
     return total / 2;
 }
 
-// Improved Initial Order using BFS from high-degree node
-vector<int> bfs_initial_order() {
+// BFS ordering, prioritizing high-degree neighbors
+vector<int> bfs_degree_initial_order() {
     vector<int> degree(N);
-    for (int i = 0; i < N; ++i) {
+    for (int i = 0; i < N; ++i)
         degree[i] = neighbors[i].size();
-    }
 
     int start = max_element(degree.begin(), degree.end()) - degree.begin();
     vector<bool> visited(N, false);
     vector<int> order;
-    queue<int> q;
+    priority_queue<pair<int, int>> q;
 
     visited[start] = true;
-    q.push(start);
+    q.push({degree[start], start});
 
     while (!q.empty()) {
-        int curr = q.front(); q.pop();
+        int curr = q.top().second;
+        q.pop();
         order.push_back(curr);
         for (int nbr : neighbors[curr]) {
             if (!visited[nbr]) {
                 visited[nbr] = true;
-                q.push(nbr);
+                q.push({degree[nbr], nbr});
             }
         }
     }
 
-    // Add disconnected nodes if any
-    for (int i = 0; i < N; ++i) {
-        if (!visited[i]) {
+    for (int i = 0; i < N; ++i)
+        if (!visited[i])
             order.push_back(i);
-        }
-    }
 
     return order;
 }
@@ -112,63 +140,32 @@ vector<int> simulated_annealing(vector<int> order, double time_limit) {
     int iter = 0, check_interval = 500;
 
     mt19937 rng((unsigned int)chrono::steady_clock::now().time_since_epoch().count());
-    uniform_int_distribution<int> dist(0, N - 6); // leave room for block
-    uniform_int_distribution<int> jump(0, N - 1);
+    uniform_int_distribution<int> dist(0, N - 1);
     uniform_real_distribution<double> prob(0.0, 1.0);
 
-    const int block_size = 5;
-
     while (true) {
-        int start_idx = dist(rng);
-        int insert_idx = jump(rng);
+        int i = dist(rng), j = dist(rng);
+        if (i == j) continue;
+        int a = order[i], b = order[j];
 
-        // Avoid inserting into the block itself
-        if (insert_idx >= start_idx && insert_idx <= start_idx + block_size) continue;
-
-        // Extract block
-        vector<int> block(order.begin() + start_idx, order.begin() + start_idx + block_size);
-
-        // Create new order with block inserted elsewhere
-        vector<int> new_order;
-        for (int i = 0; i < N; i++) {
-            if (i == insert_idx) {
-                new_order.insert(new_order.end(), block.begin(), block.end());
-            }
-            if (i < start_idx || i >= start_idx + block_size)
-                new_order.push_back(order[i]);
+        long long delta = 0;
+        for (int u : neighbors[a]) {
+            if (u == b) continue;
+            long long before = pos[a] - pos[u];
+            long long after = pos[b] - pos[u];
+            delta += after * after - before * before;
         }
-
-        // Compute new position map
-        vector<int> new_pos(N);
-        for (int i = 0; i < N; i++) new_pos[new_order[i]] = i;
-
-        // Compute delta efficiently
-        long long new_cost = 0;
-        for (int i = 0; i < block_size; i++) {
-            int a = block[i];
-            for (int u : neighbors[a]) {
-                int d = new_pos[a] - new_pos[u];
-                new_cost += 1LL * d * d;
-            }
+        for (int u : neighbors[b]) {
+            if (u == a) continue;
+            long long before = pos[b] - pos[u];
+            long long after = pos[a] - pos[u];
+            delta += after * after - before * before;
         }
-
-        for (int i = 0; i < block_size; i++) {
-            int a = block[i];
-            for (int u : neighbors[a]) {
-                int d = pos[a] - pos[u];
-                curr_cost -= 1LL * d * d;
-            }
-        }
-
-        curr_cost /= 2;
-        new_cost /= 2;
-
-        long long delta = new_cost - curr_cost;
 
         if (delta < 0 || prob(rng) < exp(-delta / T)) {
-            order = new_order;
-            pos = new_pos;
-            curr_cost = new_cost;
+            swap(order[i], order[j]);
+            swap(pos[a], pos[b]);
+            curr_cost += delta;
             if (curr_cost < best_cost) {
                 best_cost = curr_cost;
                 best_order = order;
@@ -190,15 +187,15 @@ vector<int> simulated_annealing(vector<int> order, double time_limit) {
 }
 
 int main() {
-    N = 10000;
+    N = 20;
     if (getenv("N") != NULL) N = atoi(getenv("N"));
 
     neighbors.resize(N);
     for (int i = 0; i < N; i++)
-        neighbors[i] = _get_neighbors(i); // Use get_neighbors(i) when submitting
+        neighbors[i] = get_neighbors_local(i); // Replace with get_neighbors(i) on submission
 
-    vector<int> init_order = bfs_initial_order();
-    vector<int> best_order = simulated_annealing(init_order, 4.5); // C++ = 4s
+    vector<int> init_order = bfs_degree_initial_order();  // upgraded BFS
+    vector<int> best_order = simulated_annealing(init_order, 4.0); // full 4s budget
 
     for (int i = 0; i < N; i++)
         cout << best_order[i] << " ";
