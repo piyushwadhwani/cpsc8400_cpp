@@ -60,38 +60,43 @@ long long squared_wire_length_objective(const vector<int>& V) {
     return total / 2;
 }
 
-// BFS ordering, prioritizing high-degree neighbors
-vector<int> bfs_degree_initial_order() {
+
+vector<int> bfs_initial_order() {
     vector<int> degree(N);
-    for (int i = 0; i < N; ++i)
+    for (int i = 0; i < N; ++i) {
         degree[i] = neighbors[i].size();
+    }
 
     int start = max_element(degree.begin(), degree.end()) - degree.begin();
     vector<bool> visited(N, false);
     vector<int> order;
-    priority_queue<pair<int, int>> q;
+    queue<int> q;
 
     visited[start] = true;
-    q.push({degree[start], start});
+    q.push(start);
 
     while (!q.empty()) {
-        int curr = q.top().second;
-        q.pop();
+        int curr = q.front(); q.pop();
         order.push_back(curr);
         for (int nbr : neighbors[curr]) {
             if (!visited[nbr]) {
                 visited[nbr] = true;
-                q.push({degree[nbr], nbr});
+                q.push(nbr);
             }
         }
     }
 
-    for (int i = 0; i < N; ++i)
-        if (!visited[i])
+    // Add disconnected nodes if any
+    for (int i = 0; i < N; ++i) {
+        if (!visited[i]) {
             order.push_back(i);
+        }
+    }
 
     return order;
 }
+
+// BFS ordering, prioritizing high-degree neighbors
 
 vector<int> simulated_annealing(vector<int> order, double time_limit) {
     vector<int> pos(N);
@@ -162,7 +167,7 @@ int main() {
     for (int i = 0; i < N; i++)
         neighbors[i] = get_neighbors_local(i); // Replace with get_neighbors(i) on submission
 
-    vector<int> init_order = bfs_degree_initial_order();  // upgraded BFS
+    vector<int> init_order = bfs_initial_order();  // upgraded BFS
     vector<int> best_order = simulated_annealing(init_order, 4.0); // full 4s budget
 
     for (int i = 0; i < N; i++)
