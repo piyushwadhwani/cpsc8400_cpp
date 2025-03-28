@@ -45,6 +45,7 @@ vector<int> _get_neighbors(int i)
     }
 }
 
+
 vector<vector<int>> neighbors;
 
 long long squared_wire_length_objective(const vector<int>& V) {
@@ -60,7 +61,7 @@ long long squared_wire_length_objective(const vector<int>& V) {
     return total / 2;
 }
 
-
+// Improved Initial Order using BFS from high-degree node
 vector<int> bfs_initial_order() {
     vector<int> degree(N);
     for (int i = 0; i < N; ++i) {
@@ -95,8 +96,6 @@ vector<int> bfs_initial_order() {
 
     return order;
 }
-
-// BFS ordering, prioritizing high-degree neighbors
 
 vector<int> simulated_annealing(vector<int> order, double time_limit) {
     vector<int> pos(N);
@@ -160,15 +159,15 @@ vector<int> simulated_annealing(vector<int> order, double time_limit) {
 }
 
 int main() {
-    N = 20;
+    N = 10000;
     if (getenv("N") != NULL) N = atoi(getenv("N"));
 
     neighbors.resize(N);
     for (int i = 0; i < N; i++)
-        neighbors[i] = get_neighbors_local(i); // Replace with get_neighbors(i) on submission
+        neighbors[i] = _get_neighbors(i); // Use get_neighbors(i) when submitting
 
-    vector<int> init_order = bfs_initial_order();  // upgraded BFS
-    vector<int> best_order = simulated_annealing(init_order, 4.0); // full 4s budget
+    vector<int> init_order = bfs_initial_order();
+    vector<int> best_order = simulated_annealing(init_order, 4.0); // C++ = 4s
 
     for (int i = 0; i < N; i++)
         cout << best_order[i] << " ";
