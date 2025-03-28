@@ -103,68 +103,6 @@ vector<int> spring_relaxation_initial_order(double max_time = 0.5) {
 }
 
 
-vector<int> relaxation_with_smart_rounding(int iterations = 50, double epsilon = 1e-6) {
-    vector<double> position(N);
-    vector<double> next(N, 0.0);
-    vector<int> degree(N);
-
-    // Initial random position
-    for (int i = 0; i < N; ++i) {
-        position[i] = rand() / (double)RAND_MAX;
-        degree[i] = neighbors[i].size();
-    }
-
-    // Laplacian smoothing
-    for (int it = 0; it < iterations; ++it) {
-        for (int i = 0; i < N; ++i) {
-            if (degree[i] == 0) {
-                next[i] = position[i]; // Isolated node
-                continue;
-            }
-            double sum = 0.0;
-            for (int j : neighbors[i])
-                sum += position[j];
-            next[i] = sum / degree[i];
-        }
-        position.swap(next);
-    }
-
-    // Build BFS index for tie-breaking
-    vector<int> bfs_index(N, N);
-    vector<bool> visited(N, false);
-    queue<int> q;
-
-    int start = max_element(degree.begin(), degree.end()) - degree.begin();
-    q.push(start);
-    visited[start] = true;
-    bfs_index[start] = 0;
-    int idx = 1;
-
-    while (!q.empty()) {
-        int curr = q.front(); q.pop();
-        for (int nbr : neighbors[curr]) {
-            if (!visited[nbr]) {
-                visited[nbr] = true;
-                bfs_index[nbr] = idx++;
-                q.push(nbr);
-            }
-        }
-    }
-
-    // Smart sorting: relaxed value + tie-breaking
-    vector<int> order(N);
-    iota(order.begin(), order.end(), 0);
-    sort(order.begin(), order.end(), [&](int a, int b) {
-        if (abs(position[a] - position[b]) > epsilon)
-            return position[a] < position[b];
-        if (degree[a] != degree[b])
-            return degree[a] > degree[b]; // higher degree = more central
-        return bfs_index[a] < bfs_index[b]; // earlier in BFS = closer to core
-    });
-
-    return order;
-}
-
 
 
 
@@ -237,12 +175,9 @@ int main() {
     for (int i = 0; i < N; i++)
         neighbors[i] = _get_neighbors(i); // Replace with get_neighbors(i) on submission
 
-    auto relax_start = chrono::high_resolution_clock::now();
-    //vector<int> init_order = spring_relaxation_initial_order();
-    vector<int> init_order=relaxation_with_smart_rounding();
-    double relax_time = chrono::duration<double>(chrono::high_resolution_clock::now() - relax_start).count();
+    vector<int> init_order = spring_relaxation_initial_order();
 
-    vector<int> best_order = simulated_annealing(init_order, 4.5-relax_time );
+    vector<int> best_order = simulated_annealing(init_order, 4.5 );
 
     for (int i = 0; i < N; i++)
         cout << best_order[i] << " ";
