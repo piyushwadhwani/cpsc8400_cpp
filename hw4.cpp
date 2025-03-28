@@ -8,7 +8,6 @@
 #include <cmath>
 #include <queue>
 #include <set>
-#include <climits>
 using namespace std;
 
 int N; // number of points
@@ -62,27 +61,8 @@ long long squared_wire_length_objective(const vector<int>& V) {
     return total / 2;
 }
 
-// Degree-based greedy ordering (alternating ends)
-vector<int> greedy_initial_order() {
-    vector<pair<int, int>> degree(N);
-    for (int i = 0; i < N; ++i)
-        degree[i] = make_pair(-(int)neighbors[i].size(), i); // high degree first
-    sort(degree.begin(), degree.end());
-
-    vector<int> order(N);
-    int left = 0, right = N - 1;
-    bool toggle = true;
-    for (int k = 0; k < N; ++k) {
-        int node = degree[k].second;
-        if (toggle) order[left++] = node;
-        else order[right--] = node;
-        toggle = !toggle;
-    }
-    return order;
-}
-
-// BFS ordering, prioritizing high-degree neighbors
-vector<int> bfs_degree_initial_order() {
+// Improved Initial Order using BFS from high-degree node
+vector<int> bfs_initial_order() {
     vector<int> degree(N);
     for (int i = 0; i < N; ++i) {
         degree[i] = neighbors[i].size();
@@ -91,27 +71,27 @@ vector<int> bfs_degree_initial_order() {
     int start = max_element(degree.begin(), degree.end()) - degree.begin();
     vector<bool> visited(N, false);
     vector<int> order;
-    priority_queue<pair<int, int>> q;
+    queue<int> q;
 
     visited[start] = true;
-    q.push({degree[start], start});
+    q.push(start);
 
     while (!q.empty()) {
-        int curr = q.top().second;
-        q.pop();
+        int curr = q.front(); q.pop();
         order.push_back(curr);
         for (int nbr : neighbors[curr]) {
             if (!visited[nbr]) {
                 visited[nbr] = true;
-                q.push({degree[nbr], nbr});
+                q.push(nbr);
             }
         }
     }
 
-    // Add disconnected nodes
+    // Add disconnected nodes if any
     for (int i = 0; i < N; ++i) {
-        if (!visited[i])
+        if (!visited[i]) {
             order.push_back(i);
+        }
     }
 
     return order;
@@ -179,39 +159,17 @@ vector<int> simulated_annealing(vector<int> order, double time_limit) {
 }
 
 int main() {
-    N = 20;
+    N = 10000;
     if (getenv("N") != NULL) N = atoi(getenv("N"));
 
     neighbors.resize(N);
     for (int i = 0; i < N; i++)
-        neighbors[i] = get_neighbors_local(i); // Replace with get_neighbors(i) on submission
+        neighbors[i] = _get_neighbors(i); // Use get_neighbors(i) when submitting
 
-    mt19937 rng((unsigned int)chrono::steady_clock::now().time_since_epoch().count());
-
-    vector<int> best_overall;
-    long long best_cost = LLONG_MAX;
-
-    const int restarts = 3;
-    const double time_per_run = 4.0 / restarts;
-
-    for (int r = 0; r < restarts; ++r) {
-        vector<int> init_order;
-        if (r == 0) init_order = bfs_degree_initial_order();
-        else if (r == 1) init_order = greedy_initial_order();
-        else {
-            init_order = bfs_degree_initial_order();
-            shuffle(init_order.begin(), init_order.end(), rng);
-        }
-
-        vector<int> result = simulated_annealing(init_order, time_per_run);
-        long long cost = squared_wire_length_objective(result);
-        if (cost < best_cost) {
-            best_cost = cost;
-            best_overall = result;
-        }
-    }
+    vector<int> init_order = bfs_initial_order();
+    vector<int> best_order = simulated_annealing(init_order, 4.5); // C++ = 4s
 
     for (int i = 0; i < N; i++)
-        cout << best_overall[i] << " ";
+        cout << best_order[i] << " ";
     cout << endl;
 }
