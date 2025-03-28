@@ -61,39 +61,38 @@ long long squared_wire_length_objective(const vector<int>& V) {
     return total / 2;
 }
 
-// 🧠 Relaxation-based initialization (simulated spring system)
-vector<int> spring_relaxation_initial_order(int iterations = 300) {
-    vector<double> position(N, 0.0);
-    vector<double> next_position(N, 0.0);
-
-    // Random initial positions
-    for (int i = 0; i < N; ++i)
-        position[i] = rand() / (double)RAND_MAX;
-
-    for (int it = 0; it < iterations; ++it) {
-        for (int i = 0; i < N; ++i) {
-            const auto& nbrs = neighbors[i];
-            if (nbrs.empty()) {
-                next_position[i] = position[i];
-                continue;
-            }
-            double avg = 0.0;
-            for (int j : nbrs)
-                avg += position[j];
-            next_position[i] = avg / nbrs.size();
-        }
-        position.swap(next_position);
+// Improved Initial Order using BFS from high-degree node
+vector<int> bfs_initial_order() {
+    vector<int> degree(N);
+    for (int i = 0; i < N; ++i) {
+        degree[i] = neighbors[i].size();
     }
 
-    vector<pair<double, int>> ranked(N);
-    for (int i = 0; i < N; ++i)
-        ranked[i] = {position[i], i};
+    int start = max_element(degree.begin(), degree.end()) - degree.begin();
+    vector<bool> visited(N, false);
+    vector<int> order;
+    queue<int> q;
 
-    sort(ranked.begin(), ranked.end());
+    visited[start] = true;
+    q.push(start);
 
-    vector<int> order(N);
-    for (int i = 0; i < N; ++i)
-        order[i] = ranked[i].second;
+    while (!q.empty()) {
+        int curr = q.front(); q.pop();
+        order.push_back(curr);
+        for (int nbr : neighbors[curr]) {
+            if (!visited[nbr]) {
+                visited[nbr] = true;
+                q.push(nbr);
+            }
+        }
+    }
+
+    // Add disconnected nodes if any
+    for (int i = 0; i < N; ++i) {
+        if (!visited[i]) {
+            order.push_back(i);
+        }
+    }
 
     return order;
 }
@@ -160,15 +159,15 @@ vector<int> simulated_annealing(vector<int> order, double time_limit) {
 }
 
 int main() {
-    N = 20;
+    N = 10000;
     if (getenv("N") != NULL) N = atoi(getenv("N"));
 
     neighbors.resize(N);
     for (int i = 0; i < N; i++)
-        neighbors[i] = get_neighbors_local(i); // Replace with get_neighbors(i) on submission
+        neighbors[i] = _get_neighbors(i); // Use get_neighbors(i) when submitting
 
-    vector<int> init_order = spring_relaxation_initial_order(); // NEW: spring-based init
-    vector<int> best_order = simulated_annealing(init_order, 4.0); // full SA run
+    vector<int> init_order = bfs_initial_order();
+    vector<int> best_order = simulated_annealing(init_order, 4.0); // C++ = 4s
 
     for (int i = 0; i < N; i++)
         cout << best_order[i] << " ";
