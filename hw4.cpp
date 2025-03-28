@@ -290,9 +290,11 @@ int main() {
     vector<int> init_order = relaxation_with_smart_rounding();
     //double relax_time = chrono::duration<double>(chrono::high_resolution_clock::now() - relax_start).count();
 
-    vector<int> best_order = simulated_annealing(init_order, 4.0 );
+    vector<int> best_order = simulated_annealing(init_order, 4.5 );
 
     for (int i = 0; i < N; i++)
         cout << best_order[i] << " ";
     cout << endl;
 }
+
+
