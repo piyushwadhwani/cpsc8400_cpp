@@ -10,42 +10,45 @@
 #include <set>
 using namespace std;
 
-int N; // number of points
+// Global vars
+int N;  // num points
 
+// Forward declaration
 vector<int> get_neighbors(int i);
+
+// Local implementation for testing
 vector<int> get_neighbors_local(int i) {
     if (i < 0 || i >= N) {
-        cout << "get_neighbors_local: Invalid point index!\n"; exit(0);
+        cout << "get_neighbors_local: Invalid point index!\n";
+        exit(0);
     }
     if (N % 2 == 1) {
-        cout << "get_neighbors_local: Please set N to an even value.\n"; exit(0);
+        cout << "get_neighbors_local: N must be even\n";
+        exit(0);
     }
-    vector<int> answer;
-    answer.push_back(i + 1 - (i % 2) * 2);
+    
+    vector<int> res;
+    res.push_back(i + 1 - (i % 2) * 2);
+    
+    // Get other neighbors
     for (int j = 0; j < N / 2; j++) {
-        int nbr = i % 2 + j * 2;
-        if (nbr != i && abs(nbr - i) < N / 2) answer.push_back(nbr);
+        int next = i % 2 + j * 2;
+        if (next != i && abs(next - i) < N / 2) {
+            res.push_back(next);
+        }
     }
-    return answer;
- }
+    return res;
+}
 
-vector<int> _get_neighbors(int i)
-{
-    // return get_neighbors_local(i);
+// Wrapper to handle local vs production
+vector<int> _get_neighbors(int i) {
     char *local = getenv("LOCAL");
-
-    if (local != NULL)
-    {
-
-        return get_neighbors_local(i);
-    }
-    else
-    {
-        return get_neighbors(i);
-    }
+    return local ? get_neighbors_local(i) : get_neighbors(i);
 }
 
 vector<vector<int>> neighbors;
+
+
 
 long long squared_wire_length_objective(const vector<int>& V) {
     vector<int> where(N);
@@ -60,128 +63,159 @@ long long squared_wire_length_objective(const vector<int>& V) {
     return total / 2;
 }
 
-// ⛓️ Relaxation-based init with time budget (simulates spring forces)
-vector<int> spring_relaxation_initial_order(double max_time = 0.5) {
-    vector<double> position(N, 0.0), next_position(N, 0.0);
-    for (int i = 0; i < N; ++i)
-        position[i] = rand() / (double)RAND_MAX;
-
-    auto start = chrono::high_resolution_clock::now();
-    int iterations = 0;
-
-    while (true) {
-        for (int i = 0; i < N; ++i) {
-            const auto& nbrs = neighbors[i];
-            if (nbrs.empty()) {
-                next_position[i] = position[i];
-                continue;
-            }
-            double avg = 0.0;
-            for (int j : nbrs) avg += position[j];
-            next_position[i] = avg / nbrs.size();
-        }
-        position.swap(next_position);
-        iterations++;
-
-        if (iterations % 5 == 0) {
-            double elapsed = chrono::duration<double>(chrono::high_resolution_clock::now() - start).count();
-            if (elapsed > max_time) break;
-        }
+// TODO: Try different initialization methods
+vector<int> init_placement(double time_limit = 0.5) {
+    // Use spring relaxation for initial placement
+    vector<double> curr_pos(N), next_pos(N);
+    for (int i = 0; i < N; i++) {
+        curr_pos[i] = rand() / (double)RAND_MAX;
     }
 
-    vector<pair<double, int>> ranked(N);
-    for (int i = 0; i < N; ++i)
-        ranked[i] = {position[i], i};
+    auto start = chrono::high_resolution_clock::now();
+    int iters = 0;
 
-    sort(ranked.begin(), ranked.end());
-
-    vector<int> order(N);
-    for (int i = 0; i < N; ++i)
-        order[i] = ranked[i].second;
-
-    return order;
-}
-
-
-
-
-
-vector<int> simulated_annealing(vector<int> order, double time_limit) {
-    vector<int> pos(N);
-    for (int i = 0; i < N; i++) pos[order[i]] = i;
-
-    vector<int> best_order = order;
-    vector<int> best_pos = pos;
-    long long best_cost = squared_wire_length_objective(order);
-    long long curr_cost = best_cost;
-
-    auto start_time = chrono::high_resolution_clock::now();
-
-    double T = 1000, T_min = 1e-4, alpha = 0.995;
-    int iter = 0, check_interval = 500;
-
-    mt19937 rng((unsigned int)chrono::steady_clock::now().time_since_epoch().count());
-    uniform_int_distribution<int> dist(0, N - 1);
-    uniform_real_distribution<double> prob(0.0, 1.0);
-
+    // Main relaxation loop
     while (true) {
-        int i = dist(rng), j = dist(rng);
-        if (i == j) continue;
-        int a = order[i], b = order[j];
-
-        long long delta = 0;
-        for (int u : neighbors[a]) {
-            if (u == b) continue;
-            long long before = pos[a] - pos[u];
-            long long after = pos[b] - pos[u];
-            delta += after * after - before * before;
-        }
-        for (int u : neighbors[b]) {
-            if (u == a) continue;
-            long long before = pos[b] - pos[u];
-            long long after = pos[a] - pos[u];
-            delta += after * after - before * before;
-        }
-
-        if (delta < 0 || prob(rng) < exp(-delta / T)) {
-            swap(order[i], order[j]);
-            swap(pos[a], pos[b]);
-            curr_cost += delta;
-            if (curr_cost < best_cost) {
-                best_cost = curr_cost;
-                best_order = order;
-                best_pos = pos;
+        for (int i = 0; i < N; i++) {
+            auto& adj = neighbors[i];
+            if (adj.empty()) {
+                next_pos[i] = curr_pos[i];
+                continue;
             }
+            
+            // Average neighbor positions
+            double sum = 0;
+            for (int j : adj) {
+                sum += curr_pos[j];
+            }
+            next_pos[i] = sum / adj.size();
         }
-
-        T *= alpha;
-        if (T < T_min) T = 1000;
-
-        iter++;
-        if (iter % check_interval == 0) {
-            double elapsed = chrono::duration<double>(chrono::high_resolution_clock::now() - start_time).count();
+        
+        swap(curr_pos, next_pos);
+        
+        // Check time limit every few iterations
+        if (++iters % 5 == 0) {
+            double elapsed = chrono::duration<double>(
+                chrono::high_resolution_clock::now() - start).count();
             if (elapsed > time_limit) break;
         }
     }
 
-    return best_order;
+    // Convert positions to ordering
+    vector<pair<double, int>> sorted(N);
+    for (int i = 0; i < N; i++) {
+        sorted[i] = {curr_pos[i], i};
+    }
+    sort(sorted.begin(), sorted.end());
+
+    vector<int> order(N);
+    for (int i = 0; i < N; i++) {
+        order[i] = sorted[i].second;
+    }
+    return order;
+}
+
+// Simulated annealing optimization
+// TODO: Tune parameters based on input size
+vector<int> optimize_placement(vector<int> init, double max_time) {
+    vector<int> pos(N);
+    for (int i = 0; i < N; i++) {
+        pos[init[i]] = i;
+    }
+
+    auto best_sol = init;
+    auto curr_pos = pos;
+    long long best_cost = squared_wire_length_objective(init);
+    long long curr_cost = best_cost;
+
+    auto start = chrono::high_resolution_clock::now();
+    
+    // SA params - might need tuning
+    double temp = 1000;
+    double min_temp = 1e-4;
+    double cool_rate = 0.995;
+    
+    int iters = 0;
+    const int CHECK_FREQ = 500;
+
+    mt19937 rng(chrono::steady_clock::now().time_since_epoch().count());
+    uniform_int_distribution<int> pos_dist(0, N-1);
+    uniform_real_distribution<double> prob_dist(0, 1);
+
+    while (true) {
+        // Pick random swap
+        int p1 = pos_dist(rng), p2 = pos_dist(rng);
+        if (p1 == p2) continue;
+        
+        int v1 = init[p1], v2 = init[p2];
+
+        // Calculate cost delta
+        long long delta = 0;
+        for (int u : neighbors[v1]) {
+            if (u == v2) continue;
+            long long old_dist = pos[v1] - pos[u];
+            long long new_dist = pos[v2] - pos[u];
+            delta += new_dist * new_dist - old_dist * old_dist;
+        }
+        for (int u : neighbors[v2]) {
+            if (u == v1) continue;
+            long long old_dist = pos[v2] - pos[u];
+            long long new_dist = pos[v1] - pos[u];
+            delta += new_dist * new_dist - old_dist * old_dist;
+        }
+
+        // Accept if better or probabilistically
+        if (delta < 0 || prob_dist(rng) < exp(-delta / temp)) {
+            swap(init[p1], init[p2]);
+            swap(pos[v1], pos[v2]);
+            curr_cost += delta;
+            
+            if (curr_cost < best_cost) {
+                best_cost = curr_cost;
+                best_sol = init;
+                curr_pos = pos;
+            }
+        }
+
+        // Cool down
+        temp *= cool_rate;
+        if (temp < min_temp) {
+            temp = 1000;  // Reheat
+        }
+
+        // Check time limit periodically
+        if (++iters % CHECK_FREQ == 0) {
+            double elapsed = chrono::duration<double>(
+                chrono::high_resolution_clock::now() - start).count();
+            if (elapsed > max_time) break;
+        }
+    }
+
+    return best_sol;
 }
 
 int main() {
-    N = 20;
-    if (getenv("N") != NULL) N = atoi(getenv("N"));
+    // Init problem size
+    N = 20;  // default
+    if (getenv("N")) {
+        N = atoi(getenv("N"));
+    }
 
+    // Build neighbor lists
     neighbors.resize(N);
-    for (int i = 0; i < N; i++)
-        neighbors[i] = _get_neighbors(i); // Replace with get_neighbors(i) on submission
+    for (int i = 0; i < N; i++) {
+        neighbors[i] = _get_neighbors(i);
+    }
 
-    vector<int> init_order = spring_relaxation_initial_order();
+    // Run optimization
+    auto initial = init_placement();
+    auto result = optimize_placement(initial, 4.3);
 
-    vector<int> best_order = simulated_annealing(init_order, 4.3 );
-
-    for (int i = 0; i < N; i++)
-        cout << best_order[i] << " ";
+    // Output result
+    for (int x : result) {
+        cout << x << " ";
+    }
     cout << endl;
+    
+    return 0;
 }
-
-
